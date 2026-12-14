@@ -258,6 +258,16 @@ final class SelfCheck {
         eq(fromNetstat.procs.size(), 1, "gui is not a core");
         eq(fromNetstat.procs.get(0).exe, "xray.exe", "xray from tasklist");
         eq(fromNetstat.socks.size(), 1, "russian netstat");
+        Facts tunLocal = WinCollector.parse("""
+                PROC\t100\t1\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe
+                PROC\t200\t1\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe
+                SOCK\t200\t10.8.0.2\t185.206.170.110\t443
+                ADDR\tEthernet\t192.168.1.5
+                ADAPTER\tEthernet\tIntel Ethernet\tup
+                """);
+        eq(verdict(assessWindows(tunLocal), "Happ"), Verdict.BLOCK, "server ip from tun socket");
+        String junk = WinCollector.merge("", "", "", "\uFFFD\uFFFD\u796D\n");
+        eq(WinCollector.parse(junk).services.isEmpty(), true, "drop broken ras name");
     }
 
     private static List<Assessment> assessWindows(Facts facts) {

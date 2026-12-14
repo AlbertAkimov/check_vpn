@@ -1,10 +1,14 @@
 package chek.vpn;
 
 import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -56,12 +60,50 @@ final class WinCollector {
                 || lower.contains("\"openvpn.exe\"");
     }
 
-    private static String runQuiet(String... cmd) {
+    private static Charset oem;
+
+    private static String runUtf8(String... cmd) {
         try {
-            return Commander.run(Duration.ofSeconds(8), cmd).out();
+            return Commander.run(Duration.ofSeconds(8), StandardCharsets.UTF_8, cmd).out();
         } catch (Exception e) {
             return "";
         }
+    }
+
+    private static String runQuiet(String... cmd) {
+        try {
+            return Commander.run(Duration.ofSeconds(8), consoleCharset(), cmd).out();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** rasdial и tasklist пишут в кодировке консоли, не в UTF-8. */
+    static Charset consoleCharset() {
+        Charset cached = oem;
+        if (cached != null) {
+            return cached;
+        }
+        Charset found = Charset.defaultCharset();
+        try {
+            String root = System.getenv("SystemRoot");
+            if (root == null || root.isBlank()) {
+                root = "C:\\Windows";
+            }
+            String text = Commander.run(Duration.ofSeconds(3), Charset.forName("Cp866"), root + "\\System32\\chcp.com").out();
+            Matcher matcher = Pattern.compile("(\\d+)").matcher(text);
+            String page = null;
+            while (matcher.find()) {
+                page = matcher.group(1);
+            }
+            if (page != null) {
+                found = Charset.forName("Cp" + page);
+            }
+        } catch (Exception ignored) {
+            found = Charset.defaultCharset();
+        }
+        oem = found;
+        return found;
     }
 
     private static final String FAST = """
@@ -98,7 +140,7 @@ final class WinCollector {
             Future<String> tasks = pool.submit(() -> runQuiet(system + "tasklist.exe", "/FO", "CSV", "/NH"));
             Future<String> net = pool.submit(() -> runQuiet(system + "netstat.exe", "-n", "-o", "-p", "TCP"));
             Future<String> ras = pool.submit(() -> runQuiet(system + "rasdial.exe"));
-            Future<String> extra = pool.submit(() -> runQuiet(powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", FAST));
+            Future<String> extra = pool.submit(() -> runUtf8(powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", FAST));
             String tasklist = await(tasks, 4);
             String netstat = await(net, 4);
             String dial = await(ras, 4);
@@ -147,6 +189,19 @@ final class WinCollector {
         return text.toString();
     }
 
+    static boolean readable(String name) {
+        if (name == null || name.isBlank()) {
+            return false;
+        }
+        for (int i = 0; i < name.length(); i++) {
+            char ch = name.charAt(i);
+            if (ch == '\uFFFD' || Character.isISOControl(ch) || ch > 0x04FF) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     static void appendRas(String ras, StringBuilder text) {
         if (ras == null || ras.isBlank()) {
             return;
@@ -163,6 +218,9 @@ final class WinCollector {
             String line = name.toLowerCase(Locale.ROOT);
             if (line.contains("connected") || line.contains("подключ") || line.contains("command")
                     || line.contains("команда") || line.contains("success") || line.contains("успеш")) {
+                continue;
+            }
+            if (!readable(name)) {
                 continue;
             }
             text.append("RAS\t").append(name).append("\tConnected\t\n");

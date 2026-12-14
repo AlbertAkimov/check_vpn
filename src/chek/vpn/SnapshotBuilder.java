@@ -123,6 +123,9 @@ final class SnapshotBuilder {
                 continue;
             }
             Dom dom = dominant(facts, Set.of(proc.pid));
+            if (core && dom.ip() == null) {
+                dom = looseRemote(facts, proc.pid);
+            }
             if (!core) {
                 int need = named ? 1 : 6;
                 double concentration = named ? 0.5 : 0.8;
@@ -464,6 +467,34 @@ final class SnapshotBuilder {
                 best = entry.getKey();
                 bestCount = entry.getValue();
             }
+        }
+        return new Dom(best, bestCount, total);
+    }
+
+    /** Сокет ядра VPN иногда висит не на адресе сетевой карты. Берём его, если адрес один. */
+    private static Dom looseRemote(Facts facts, int pid) {
+        Map<String, Integer> counts = new HashMap<>();
+        int total = 0;
+        for (Facts.Sock sock : facts.socks) {
+            if (sock.pid != pid || !Ip.isIpv4(sock.localIp) || sock.localIp.startsWith("127.")) {
+                continue;
+            }
+            if (!Ip.isPublic(sock.remoteIp) || sock.remotePort == 53 || sock.remotePort == 123 || sock.remotePort == 853) {
+                continue;
+            }
+            counts.merge(sock.remoteIp, 1, Integer::sum);
+            total++;
+        }
+        String best = null;
+        int bestCount = 0;
+        for (Map.Entry<String, Integer> entry : counts.entrySet()) {
+            if (entry.getValue() > bestCount) {
+                best = entry.getKey();
+                bestCount = entry.getValue();
+            }
+        }
+        if (best == null || total > 4 && bestCount * 4 < total * 3) {
+            return new Dom(null, 0, total);
         }
         return new Dom(best, bestCount, total);
     }

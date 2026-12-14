@@ -1,6 +1,7 @@
 package chek.vpn;
 
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
@@ -25,6 +26,10 @@ final class Commander {
     }
 
     static Result run(Duration timeout, String... cmd) throws IOException, InterruptedException {
+        return run(timeout, StandardCharsets.UTF_8, cmd);
+    }
+
+    static Result run(Duration timeout, Charset charset, String... cmd) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(cmd);
         builder.redirectErrorStream(true);
         Map<String, String> env = builder.environment();
@@ -41,7 +46,7 @@ final class Commander {
             throw new IOException("Таймаут команды: " + cmd[0]);
         }
         try {
-            String text = new String(output.get(5, TimeUnit.SECONDS), StandardCharsets.UTF_8);
+            String text = new String(output.get(5, TimeUnit.SECONDS), charset);
             return new Result(process.exitValue(), text);
         } catch (TimeoutException | ExecutionException e) {
             throw new IOException("Не прочитал вывод " + cmd[0] + ": " + e.getMessage(), e);

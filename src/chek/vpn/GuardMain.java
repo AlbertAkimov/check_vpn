@@ -13,7 +13,6 @@ import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -109,7 +108,7 @@ public final class GuardMain {
         Log.init(config.dir);
         if (!once && !lock(config.dir)) {
             Log.info("Сторож уже запущен.");
-            Notifier.notice("Chek VPN уже работает в трее.");
+            Notifier.show("Chek VPN уже работает.");
             return 0;
         }
         GuardSwitch guardSwitch = GuardSwitch.load(config.dir);
@@ -118,7 +117,8 @@ public final class GuardMain {
         if (!once) {
             tray = new TrayUi(guardSwitch);
             tray.install();
-            Notifier.notice("Chek VPN включён. Иконка у часов, в её меню написано, что программа видит.");
+            Notifier.bind(tray);
+            Notifier.show("Chek VPN включён.");
         }
         Log.info(once ? "Одна проверка, ничего не отключаю." : "Сторож запущен. Конфиг: " + config.dir.resolve("config.properties"));
         CountryDb countries = CountryDb.load(config.dir);
@@ -126,7 +126,6 @@ public final class GuardMain {
         CachingDns dns = new CachingDns();
         SnapshotBuilder.TextFile files = GuardMain::readFile;
         Stopper stopper = new Stopper();
-        Set<String> alerted = new HashSet<>();
         String previous = "";
         long lastError = 0;
         String watch = null;
@@ -136,16 +135,15 @@ public final class GuardMain {
             long started = System.nanoTime();
             try {
                 if (!once && !guardSwitch.enabled()) {
-                    alerted.clear();
                     String paused = "guard=off\n";
                     if (!paused.equals(previous)) {
                         previous = paused;
                         Files.writeString(config.dir.resolve("status.txt"), paused, StandardCharsets.UTF_8);
                         Log.info("Защита выключена.");
                         if (tray != null) {
-                            tray.setSituation("Защита выключена. Сеть не проверяю.");
+                            tray.setSituation("Защита выключена.");
                         }
-                        Notifier.notice("Защита выключена. Сеть не проверяю.");
+                        Notifier.show("Защита выключена.");
                     }
                     Thread.sleep(config.pollMs);
                     continue;
@@ -183,15 +181,8 @@ public final class GuardMain {
                     if (tray != null) {
                         tray.setSituation(line);
                     }
-                    boolean dialog = false;
-                    for (Assessment assessment : assessments) {
-                        if (assessment.verdict() == Verdict.BLOCK || assessment.verdict() == Verdict.WARN) {
-                            dialog = true;
-                            break;
-                        }
-                    }
-                    if (!once && !dialog) {
-                        Notifier.notice(line);
+                    if (!once) {
+                        Notifier.show(line);
                     }
                 }
                 if (once) {
@@ -199,26 +190,11 @@ public final class GuardMain {
                     System.out.println(report(picture, assessments));
                     return 0;
                 }
-                Set<String> alive = new HashSet<>();
                 for (Assessment assessment : assessments) {
-                    if (assessment.verdict() != Verdict.BLOCK && assessment.verdict() != Verdict.WARN) {
-                        continue;
-                    }
-                    alive.add(assessment.key());
-                    boolean fresh = alerted.add(assessment.key());
                     if (assessment.verdict() == Verdict.BLOCK) {
-                        boolean stopped = stopper.stop(assessment.vpn());
-                        if (fresh) {
-                            String outcome = stopped
-                                    ? " Я его отключил."
-                                    : " Отключите его вручную — остановить автоматически не получилось.";
-                            Notifier.alert(assessment.detail() + outcome);
-                        }
-                    } else if (fresh) {
-                        Notifier.alert(assessment.detail());
+                        stopper.stop(assessment.vpn());
                     }
                 }
-                alerted.retainAll(alive);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 Log.info("Сторож остановлен.");
@@ -260,28 +236,42 @@ public final class GuardMain {
     private static String headline(Picture picture, List<Assessment> assessments) {
         if (picture.work().isEmpty()) {
             if (assessments.isEmpty()) {
-                return "Рабочий OpenVPN не подключён. Личный VPN не вижу.";
+                return "OpenVPN выключен.";
             }
-            return "Вижу «" + assessments.get(0).vpn().name()
-                    + "». Рабочий OpenVPN не подключён, поэтому не отключаю.";
+            return label(assessments.get(0).vpn().name()) + " есть. OpenVPN выключен, не трогаю.";
         }
         for (Assessment assessment : assessments) {
             if (assessment.verdict() == Verdict.BLOCK) {
-                return "Рабочий OpenVPN подключён. Отключаю «" + assessment.vpn().name() + "».";
+                return "Отключаю " + label(assessment.vpn().name()) + ": сервер не в России.";
             }
         }
         for (Assessment assessment : assessments) {
+            String name = label(assessment.vpn().name());
             if (assessment.verdict() == Verdict.ALLOWED) {
-                return "Вижу «" + assessment.vpn().name() + "», сервер в России. Не отключаю.";
+                return name + " в России, не отключаю.";
             }
             if (assessment.verdict() == Verdict.WARN) {
-                return "Вижу «" + assessment.vpn().name() + "», страну сервера не определил. Не отключаю.";
+                return name + " есть, страну сервера не вижу.";
             }
             if (assessment.verdict() == Verdict.IGNORED) {
-                return "Вижу «" + assessment.vpn().name() + "». Он в исключениях, не отключаю.";
+                return name + " в исключениях.";
             }
         }
-        return "Рабочий OpenVPN подключён. Личный VPN не вижу.";
+        return "OpenVPN включён. Других VPN нет.";
+    }
+
+    private static String label(String name) {
+        if (name == null || name.isBlank()) {
+            return "VPN";
+        }
+        String trimmed = name.trim();
+        for (int i = 0; i < trimmed.length(); i++) {
+            char ch = trimmed.charAt(i);
+            if (ch == '\uFFFD' || Character.isISOControl(ch) || ch > 0x04FF) {
+                return "VPN";
+            }
+        }
+        return trimmed.length() > 32 ? trimmed.substring(0, 32) : trimmed;
     }
 
     private static String status(Picture picture, List<Assessment> assessments) {

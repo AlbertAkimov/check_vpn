@@ -72,6 +72,15 @@ final class TrayUi {
         }
     }
 
+    boolean balloon(String text) {
+        TrayIcon current = icon;
+        if (current == null || text == null || text.isBlank()) {
+            return false;
+        }
+        EventQueue.invokeLater(() -> current.displayMessage("Chek VPN", text, TrayIcon.MessageType.INFO));
+        return true;
+    }
+
     void setSituation(String text) {
         String line = text == null || text.isBlank() ? "Смотрю сеть…" : text;
         EventQueue.invokeLater(() -> {
