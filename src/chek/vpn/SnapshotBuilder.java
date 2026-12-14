@@ -38,7 +38,7 @@ final class SnapshotBuilder {
             "yandex", "discord", "slack", "teams", "zoom", "spotify", "telegram", "cursor", "code",
             "electron", "powershell", "cmd", "bash", "zsh", "osascript", "scutil");
     private static final Set<String> VPN_CLIENTS = Set.of(
-            "happ", "sing-box", "xray", "xray-core", "v2ray", "v2rayn", "hysteria",
+            "sing-box", "xray", "xray-core", "v2ray", "v2rayn", "hysteria",
             "clash", "clash-meta", "nekoray", "nekobox", "hiddify", "wireguard",
             "amneziawg", "outline", "tun2socks");
 
@@ -118,16 +118,19 @@ final class SnapshotBuilder {
                 continue;
             }
             boolean named = VPN_CLIENTS.contains(baseName(proc));
-            if (!tunnelUp && !named) {
+            boolean core = tunnelCore(proc);
+            if (!tunnelUp && !named && !core) {
                 continue;
             }
             Dom dom = dominant(facts, Set.of(proc.pid));
-            int need = named ? 1 : 6;
-            double concentration = named ? 0.5 : 0.8;
-            if (dom.ip() == null || dom.count() < need || dom.concentration() < concentration) {
-                continue;
+            if (!core) {
+                int need = named ? 1 : 6;
+                double concentration = named ? 0.5 : 0.8;
+                if (dom.ip() == null || dom.count() < need || dom.concentration() < concentration) {
+                    continue;
+                }
             }
-            String name = prettyName(proc);
+            String name = core ? coreName(proc) : prettyName(proc);
             addPersonal(personal, new PersonalVpn(name, dom.ip(), "kill", Integer.toString(proc.pid), List.of(proc.pid)),
                     Set.of(proc.pid));
             covered.add(proc.pid);
@@ -137,8 +140,12 @@ final class SnapshotBuilder {
     }
 
     private static void addPersonal(List<PersonalVpn> personal, PersonalVpn vpn, Set<Integer> pids) {
-        for (PersonalVpn existing : personal) {
+        for (int i = 0; i < personal.size(); i++) {
+            PersonalVpn existing = personal.get(i);
             if (existing.name().equalsIgnoreCase(vpn.name())) {
+                if (existing.serverIp() == null && vpn.serverIp() != null) {
+                    personal.set(i, vpn);
+                }
                 return;
             }
             if (vpn.serverIp() != null && vpn.serverIp().equals(existing.serverIp())) {
@@ -401,6 +408,21 @@ final class SnapshotBuilder {
         }
         String base = baseName(proc);
         return DENY.contains(base);
+    }
+
+    private static boolean tunnelCore(Facts.Proc proc) {
+        String base = baseName(proc);
+        return base.equals("xray") || base.equals("xray-core") || base.equals("sing-box")
+                || base.equals("tun2proxy-bin") || base.equals("udpgw-server") || base.equals("hysteria");
+    }
+
+    /** xray и sing-box из папки Happ — это и есть подключённый Happ, а не окно Happ.exe. */
+    private static String coreName(Facts.Proc proc) {
+        String path = (proc.exe + " " + proc.command).toLowerCase(Locale.ROOT);
+        if (path.contains("happ") || path.contains("flyfrog")) {
+            return "Happ";
+        }
+        return prettyName(proc);
     }
 
     private static String prettyName(Facts.Proc proc) {

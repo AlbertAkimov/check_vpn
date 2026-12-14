@@ -16,7 +16,7 @@ java -version
 
 ## macOS
 
-1. Скачайте [ChekVPN-1.0.1-mac.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.1/ChekVPN-1.0.1-mac.zip).
+1. Скачайте [ChekVPN-1.0.2-mac.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.2/ChekVPN-1.0.2-mac.zip).
 2. Распакуйте архив и откройте **Chek VPN**. Окна программы не будет: иконка появится в строке меню сверху.
 3. Если macOS пишет, что приложение от неизвестного разработчика, щёлкните по нему правой кнопкой и выберите «Открыть».
 
@@ -35,7 +35,7 @@ java -jar "/путь/к/Chek VPN.app/Contents/Resources/chek-vpn.jar" --install
 
 ## Windows
 
-1. Скачайте [ChekVPN-1.0.1-windows.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.1/ChekVPN-1.0.1-windows.zip).
+1. Скачайте [ChekVPN-1.0.2-windows.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.2/ChekVPN-1.0.2-windows.zip).
 2. Нажмите **Извлечь все** и распакуйте архив в папку. Не запускайте файлы двойным щелчком прямо в окне архива: Windows тогда копирует только `Chek VPN.vbs` и не видит соседний `chek-vpn.jar`.
 3. Java должна быть доступна как `javaw` (обычно так и есть, если при установке JDK была отмечена галочка добавления в PATH). Если программа не находит Java, задайте переменную `JAVA_HOME`.
 4. В распакованной папке запустите **Chek VPN.vbs** двойным щелчком. Чёрного окна не будет, иконка появится в трее у часов. Сразу всплывёт сообщение «Chek VPN включён».
@@ -51,6 +51,7 @@ java -jar "/путь/к/Chek VPN.app/Contents/Resources/chek-vpn.jar" --install
 - Когда рабочий OpenVPN подключён, а личный VPN с сервером не в России появился, открывается окно с предупреждением и личный VPN отключается. Ютуб через него после этого открываться не должен.
 - Если сервер личного VPN в России, всплывает сообщение, что его не отключают.
 - Если программа не видит рабочий OpenVPN, она прямо пишет об этом и личный VPN не трогает.
+- На Windows подключённый Happ — это процесс `xray.exe` или `sing-box.exe`. Просто открытое окно Happ ещё не VPN, поэтому сообщения про него не будет.
 
 Автозапуск:
 

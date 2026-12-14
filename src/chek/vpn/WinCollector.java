@@ -5,47 +5,13 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 final class WinCollector {
-    private static final String SCRIPT = """
-            $ErrorActionPreference = 'SilentlyContinue'
-            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-            $OutputEncoding = [System.Text.Encoding]::UTF8
-            Get-CimInstance Win32_Process | ForEach-Object {
-              $path = $_.ExecutablePath
-              if (-not $path) { $path = $_.Name }
-              if (-not $path) { $path = '' }
-              $cl = $_.CommandLine
-              if (-not $cl) { $cl = '' }
-              $path = ($path -replace "[`t`r`n]", ' ')
-              $cl = ($cl -replace "[`t`r`n]", ' ')
-              "PROC`t$($_.ProcessId)`t$($_.ParentProcessId)`t$path`t$cl"
-            }
-            Get-NetTCPConnection -State Established | ForEach-Object {
-              "SOCK`t$($_.OwningProcess)`t$($_.LocalAddress)`t$($_.RemoteAddress)`t$($_.RemotePort)"
-            }
-            Get-VpnConnection | ForEach-Object {
-              $name = ($_.Name -replace "[`t`r`n]", ' ')
-              $server = ($_.ServerAddress -replace "[`t`r`n]", ' ')
-              "RAS`t$name`t$($_.ConnectionStatus)`t$server"
-            }
-            Get-NetAdapter | ForEach-Object {
-              $n = ($_.Name -replace "[`t`r`n]", ' ')
-              $d = ($_.InterfaceDescription -replace "[`t`r`n]", ' ')
-              $up = 'down'
-              if ($_.Status -eq 'Up') { $up = 'up' }
-              "ADAPTER`t$n`t$d`t$up"
-            }
-            Get-NetIPAddress -AddressFamily IPv4 | ForEach-Object {
-              "ADDR`t$($_.InterfaceAlias)`t$($_.IPAddress)"
-            }
-            Get-NetRoute -AddressFamily IPv4 | Where-Object {
-              $_.DestinationPrefix -eq '0.0.0.0/0' -or $_.DestinationPrefix -eq '0.0.0.0/1' -or $_.DestinationPrefix -eq '128.0.0.0/1'
-            } | ForEach-Object {
-              "ROUTE`t$($_.InterfaceAlias)"
-            }
-            """;
-
     String watchKey() throws IOException, InterruptedException {
         String root = System.getenv("SystemRoot");
         if (root == null || root.isBlank()) {
@@ -53,7 +19,7 @@ final class WinCollector {
         }
         String ras = runQuiet(root + "\\System32\\rasdial.exe");
         String route = runQuiet(root + "\\System32\\route.exe", "print", "-4");
-        String tasks = runQuiet(root + "\\System32\\tasklist.exe", "/FI", "IMAGENAME eq openvpn.exe", "/FO", "CSV", "/NH");
+        String tasks = runQuiet(root + "\\System32\\tasklist.exe", "/FO", "CSV", "/NH");
         return fingerprint(ras, route, tasks);
     }
 
@@ -71,9 +37,23 @@ final class WinCollector {
             }
         }
         if (tasks != null) {
-            key.append(tasks.trim());
+            for (String line : tasks.split("\\R")) {
+                if (interestingImage(line)) {
+                    key.append(line.trim()).append('\n');
+                }
+            }
         }
         return key.toString();
+    }
+
+    static boolean interestingImage(String line) {
+        String lower = line == null ? "" : line.toLowerCase(Locale.ROOT);
+        return lower.contains("xray.exe")
+                || lower.contains("sing-box.exe")
+                || lower.contains("tun2proxy")
+                || lower.contains("udpgw-server.exe")
+                || lower.contains("hysteria.exe")
+                || lower.contains("\"openvpn.exe\"");
     }
 
     private static String runQuiet(String... cmd) {
@@ -84,11 +64,197 @@ final class WinCollector {
         }
     }
 
+    private static final String FAST = """
+            $ErrorActionPreference = 'SilentlyContinue'
+            [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+            Get-Process | Where-Object { $_.ProcessName -match '^(xray|sing-box|tun2proxy-bin|udpgw-server|hysteria|openvpn)$' } | ForEach-Object {
+              $path = $_.ProcessName + '.exe'
+              try { if ($_.Path) { $path = $_.Path } } catch {}
+              "PROC`t$($_.Id)`t0`t$path`t$path"
+            }
+            Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object {
+              $n = ($_.Name -replace "[`t`r`n]", ' ')
+              $d = ($_.InterfaceDescription -replace "[`t`r`n]", ' ')
+              "ADAPTER`t$n`t$d`tup"
+            }
+            Get-NetIPAddress -AddressFamily IPv4 | ForEach-Object { "ADDR`t$($_.InterfaceAlias)`t$($_.IPAddress)" }
+            Get-NetRoute -AddressFamily IPv4 | Where-Object {
+              $_.DestinationPrefix -eq '0.0.0.0/0' -or $_.DestinationPrefix -eq '0.0.0.0/1' -or $_.DestinationPrefix -eq '128.0.0.0/1'
+            } | ForEach-Object { "ROUTE`t$($_.InterfaceAlias)" }
+            """;
+
     Facts collect() throws IOException, InterruptedException {
-        String powershell = powershell();
-        Commander.Result result = Commander.run(Duration.ofSeconds(25),
-                powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", SCRIPT);
-        return parse(result.out());
+        String root = System.getenv("SystemRoot");
+        if (root == null || root.isBlank()) {
+            root = "C:\\Windows";
+        }
+        String system = root + "\\System32\\";
+        ExecutorService pool = Executors.newFixedThreadPool(4, runnable -> {
+            Thread thread = new Thread(runnable, "chek-win");
+            thread.setDaemon(true);
+            return thread;
+        });
+        try {
+            Future<String> tasks = pool.submit(() -> runQuiet(system + "tasklist.exe", "/FO", "CSV", "/NH"));
+            Future<String> net = pool.submit(() -> runQuiet(system + "netstat.exe", "-n", "-o", "-p", "TCP"));
+            Future<String> ras = pool.submit(() -> runQuiet(system + "rasdial.exe"));
+            Future<String> extra = pool.submit(() -> runQuiet(powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", FAST));
+            String tasklist = await(tasks, 4);
+            String netstat = await(net, 4);
+            String dial = await(ras, 4);
+            String powershell = await(extra, 4);
+            return parse(merge(tasklist, netstat, powershell, dial));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static String await(Future<String> future, int seconds) throws InterruptedException {
+        try {
+            String value = future.get(seconds, TimeUnit.SECONDS);
+            return value == null ? "" : value;
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            return "";
+        } catch (InterruptedException e) {
+            future.cancel(true);
+            Thread.currentThread().interrupt();
+            throw e;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    static String merge(String tasklist, String netstat, String powershell) {
+        return merge(tasklist, netstat, powershell, "");
+    }
+
+    static String merge(String tasklist, String netstat, String powershell, String ras) {
+        StringBuilder text = new StringBuilder();
+        boolean procs = powershell != null && powershell.contains("PROC\t");
+        if (powershell != null) {
+            for (String line : powershell.split("\\R")) {
+                if (line.startsWith("PROC\t") || line.startsWith("ADAPTER\t") || line.startsWith("ADDR\t") || line.startsWith("ROUTE\t")) {
+                    text.append(line).append('\n');
+                }
+            }
+        }
+        if (!procs) {
+            appendTasklist(tasklist, text);
+        }
+        appendNetstat(netstat, text);
+        appendRas(ras, text);
+        return text.toString();
+    }
+
+    static void appendRas(String ras, StringBuilder text) {
+        if (ras == null || ras.isBlank()) {
+            return;
+        }
+        String lower = ras.toLowerCase(Locale.ROOT);
+        if (lower.contains("no connection") || lower.contains("нет подключ")) {
+            return;
+        }
+        for (String raw : ras.split("\\R")) {
+            String name = raw.trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            String line = name.toLowerCase(Locale.ROOT);
+            if (line.contains("connected") || line.contains("подключ") || line.contains("command")
+                    || line.contains("команда") || line.contains("success") || line.contains("успеш")) {
+                continue;
+            }
+            text.append("RAS\t").append(name).append("\tConnected\t\n");
+        }
+    }
+
+    static void appendTasklist(String csv, StringBuilder text) {
+        if (csv == null) {
+            return;
+        }
+        for (String line : csv.split("\\R")) {
+            if (!interestingImage(line)) {
+                continue;
+            }
+            List<String> cols = splitCsv(line);
+            if (cols.size() < 2) {
+                continue;
+            }
+            String image = cols.get(0);
+            String pid = cols.get(1);
+            text.append("PROC\t").append(pid).append("\t0\t").append(image).append('\t').append(image).append('\n');
+        }
+    }
+
+    static void appendNetstat(String netstat, StringBuilder text) {
+        if (netstat == null) {
+            return;
+        }
+        for (String raw : netstat.split("\\R")) {
+            String line = raw.trim();
+            if (!line.regionMatches(true, 0, "TCP", 0, 3)) {
+                continue;
+            }
+            String[] parts = line.split("\\s+");
+            if (parts.length < 5 || !established(parts[3])) {
+                continue;
+            }
+            String local = host(parts[1]);
+            String remote = host(parts[2]);
+            if (!Ip.isIpv4(local) || !Ip.isIpv4(remote)) {
+                continue;
+            }
+            text.append("SOCK\t").append(parts[4]).append('\t').append(local).append('\t')
+                    .append(remote).append('\t').append(port(parts[2])).append('\n');
+        }
+    }
+
+    static boolean established(String state) {
+        String upper = state == null ? "" : state.toUpperCase(Locale.ROOT);
+        if (upper.contains("ESTABL") || upper.contains("УСТАНОВ") || upper.contains("HERGESTELL") || upper.contains("ETABL")) {
+            return true;
+        }
+        return !(upper.contains("LISTEN") || upper.contains("ПРОСЛ") || upper.contains("WAIT")
+                || upper.contains("ОЖИД") || upper.contains("CLOSE") || upper.contains("ЗАКР")
+                || upper.contains("SYN") || upper.contains("FIN"));
+    }
+
+    private static String host(String endpoint) {
+        int colon = endpoint.lastIndexOf(':');
+        if (colon <= 0) {
+            return endpoint;
+        }
+        return endpoint.substring(0, colon);
+    }
+
+    private static String port(String endpoint) {
+        int colon = endpoint.lastIndexOf(':');
+        if (colon < 0 || colon + 1 >= endpoint.length()) {
+            return "0";
+        }
+        return endpoint.substring(colon + 1);
+    }
+
+    private static List<String> splitCsv(String line) {
+        List<String> cols = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        boolean quote = false;
+        for (int i = 0; i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (ch == '"') {
+                quote = !quote;
+            } else if (ch == ',' && !quote) {
+                cols.add(current.toString().trim());
+                current.setLength(0);
+            } else {
+                current.append(ch);
+            }
+        }
+        if (!current.isEmpty()) {
+            cols.add(current.toString().trim());
+        }
+        return cols;
     }
 
     static String powershell() {

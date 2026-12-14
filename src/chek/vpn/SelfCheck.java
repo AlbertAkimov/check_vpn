@@ -22,6 +22,7 @@ final class SelfCheck {
         windowsHappOneConnection();
         windowsHappWithoutTunnel();
         windowsOpenVpnByAdapter();
+        windowsXrayWithoutSocket();
         if (passed < 20) {
             throw new IllegalStateException("Слишком мало проверок: " + passed);
         }
@@ -202,7 +203,7 @@ final class SelfCheck {
     private static void windowsHappOneConnection() {
         Facts facts = WinCollector.parse("""
                 PROC\t100\t1\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe\t"C:\\Program Files\\OpenVPN\\bin\\openvpn.exe"
-                PROC\t200\t1\tC:\\Program Files\\Happ\\Happ.exe\t"C:\\Program Files\\Happ\\Happ.exe"
+                PROC\t200\t1\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe
                 SOCK\t200\t192.168.1.5\t185.206.170.110\t443
                 ADDR\tEthernet\t192.168.1.5
                 ADAPTER\tEthernet\tIntel Ethernet\tup
@@ -216,7 +217,7 @@ final class SelfCheck {
     private static void windowsHappWithoutTunnel() {
         Facts facts = WinCollector.parse("""
                 PROC\t100\t1\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe\t"C:\\Program Files\\OpenVPN\\bin\\openvpn.exe"
-                PROC\t200\t1\tC:\\Program Files\\Happ\\Happ.exe\t"C:\\Program Files\\Happ\\Happ.exe"
+                PROC\t200\t1\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe
                 SOCK\t200\t192.168.1.5\t185.206.170.110\t443
                 ADDR\tEthernet\t192.168.1.5
                 ADAPTER\tEthernet\tIntel Ethernet\tup
@@ -227,7 +228,7 @@ final class SelfCheck {
 
     private static void windowsOpenVpnByAdapter() {
         Facts facts = WinCollector.parse("""
-                PROC\t200\t1\tC:\\Program Files\\Happ\\Happ.exe\t"C:\\Program Files\\Happ\\Happ.exe"
+                PROC\t200\t1\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe
                 SOCK\t200\t192.168.1.5\t185.206.170.110\t443
                 ADDR\tEthernet\t192.168.1.5
                 ADAPTER\tEthernet\tIntel Ethernet\tup
@@ -240,6 +241,23 @@ final class SelfCheck {
         eq(picture.work().isEmpty(), false, "adapter is work");
         List<Assessment> list = Policy.assess(picture, ip -> "NL", Config.test(List.of(), "RU", ""));
         eq(verdict(list, "Happ"), Verdict.BLOCK, "block when only adapter");
+    }
+
+    private static void windowsXrayWithoutSocket() {
+        Facts facts = WinCollector.parse("""
+                PROC\t100\t1\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe
+                PROC\t200\t1\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe
+                ADDR\tEthernet\t192.168.1.5
+                ADAPTER\tEthernet\tIntel Ethernet\tup
+                """);
+        List<Assessment> list = assessWindows(facts);
+        eq(verdict(list, "Happ"), Verdict.WARN, "xray without socket still visible");
+        String merged = WinCollector.merge("\"openvpn-gui.exe\",\"9\",\"Console\",\"1\",\"1 K\"\n\"xray.exe\",\"200\",\"Console\",\"1\",\"1 K\"",
+                "  TCP    192.168.1.5:111    185.206.170.110:443    УСТАНОВЛЕНО    200\n", "");
+        Facts fromNetstat = WinCollector.parse(merged);
+        eq(fromNetstat.procs.size(), 1, "gui is not a core");
+        eq(fromNetstat.procs.get(0).exe, "xray.exe", "xray from tasklist");
+        eq(fromNetstat.socks.size(), 1, "russian netstat");
     }
 
     private static List<Assessment> assessWindows(Facts facts) {

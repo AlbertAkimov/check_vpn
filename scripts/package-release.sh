@@ -17,7 +17,7 @@ cp dist/chek-vpn.jar "$STAGE/windows/chek-vpn.jar"
 cp "Chek VPN.vbs" "$STAGE/windows/Chek VPN.vbs"
 cp README.md "$STAGE/windows/README.md"
 
-rm -f release/ChekVPN-1.0.1-mac.zip release/ChekVPN-1.0.1-windows.zip
-(cd "$STAGE/mac" && ditto -c -k . ../../ChekVPN-1.0.1-mac.zip)
-(cd "$STAGE/windows" && ditto -c -k . ../../ChekVPN-1.0.1-windows.zip)
+rm -f release/ChekVPN-1.0.2-mac.zip release/ChekVPN-1.0.2-windows.zip
+(cd "$STAGE/mac" && ditto -c -k . ../../ChekVPN-1.0.2-mac.zip)
+(cd "$STAGE/windows" && ditto -c -k . ../../ChekVPN-1.0.2-windows.zip)
 ls -lh release/*.zip

@@ -154,7 +154,8 @@ public final class GuardMain {
                     countries = CountryDb.load(config.dir);
                     loaded = System.nanoTime();
                 }
-                boolean full = once || watch == null || System.nanoTime() - lastFull >= Duration.ofSeconds(15).toNanos();
+                long fullEvery = isWindows() ? Duration.ofSeconds(4).toNanos() : Duration.ofSeconds(15).toNanos();
+                boolean full = once || watch == null || System.nanoTime() - lastFull >= fullEvery;
                 if (!full) {
                     String current = isWindows() ? new WinCollector().watchKey() : new MacCollector().watchKey();
                     full = !current.equals(watch);
