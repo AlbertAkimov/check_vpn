@@ -16,7 +16,7 @@ java -version
 
 ## macOS
 
-1. Скачайте `ChekVPN-1.0.0-mac.zip` со страницы релизов.
+1. Скачайте [ChekVPN-1.0.0-mac.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.0/ChekVPN-1.0.0-mac.zip).
 2. Распакуйте архив и откройте **Chek VPN**. Окна программы не будет: иконка появится в строке меню сверху.
 3. Если macOS пишет, что приложение от неизвестного разработчика, щёлкните по нему правой кнопкой и выберите «Открыть».
 
@@ -34,7 +34,7 @@ java -jar "/путь/к/Chek VPN.app/Contents/Resources/chek-vpn.jar" --install
 
 ## Windows
 
-1. Скачайте `ChekVPN-1.0.0-windows.zip` со страницы релизов.
+1. Скачайте [ChekVPN-1.0.0-windows.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.0/ChekVPN-1.0.0-windows.zip).
 2. Распакуйте архив. Java должна быть доступна как `javaw` (обычно так и есть, если при установке JDK была отмечена галочка добавления в PATH). Если программа не находит Java, задайте переменную `JAVA_HOME`.
 3. Запустите **Chek VPN.vbs** двойным щелчком. Чёрного окна не будет, иконка появится в трее у часов.
 
