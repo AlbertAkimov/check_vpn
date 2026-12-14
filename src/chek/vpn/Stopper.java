@@ -22,7 +22,7 @@ final class Stopper {
             Log.warn("Не удалось отключить «" + vpn.name() + "»: " + e.getMessage());
         }
         if (!stopped) {
-            stopped = kill(vpn.pids());
+            stopped = kill(vpn);
         }
         return stopped;
     }
@@ -35,21 +35,30 @@ final class Stopper {
         return result.code() == 0;
     }
 
-    private boolean kill(java.util.List<Integer> pids) {
+    private boolean kill(PersonalVpn vpn) {
         boolean any = false;
         boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
         String root = System.getenv("SystemRoot");
-        String taskkill = (root == null ? "C:\\Windows" : root) + "\\System32\\taskkill.exe";
-        for (int pid : pids) {
+        if (root == null || root.isBlank()) {
+            root = "C:\\Windows";
+        }
+        String taskkill = root + "\\System32\\taskkill.exe";
+        if (windows && happFamily(vpn.name())) {
+            for (String image : new String[]{
+                    "xray.exe", "sing-box.exe", "Happ.exe", "tun2proxy-bin.exe", "udpgw-server.exe", "hysteria.exe"
+            }) {
+                any = task(taskkill, "/F", "/T", "/IM", image) || any;
+            }
+            any = task(root + "\\System32\\sc.exe", "stop", "HappService") || any;
+        }
+        for (int pid : vpn.pids()) {
             if (pid <= 10) {
                 continue;
             }
-            boolean force = !signaled.add(pid);
+            boolean force = windows || !signaled.add(pid);
             try {
                 Commander.Result result = windows
-                        ? Commander.run(Duration.ofSeconds(5), force
-                        ? new String[]{taskkill, "/F", "/PID", Integer.toString(pid)}
-                        : new String[]{taskkill, "/PID", Integer.toString(pid)})
+                        ? Commander.run(Duration.ofSeconds(5), taskkill, "/F", "/T", "/PID", Integer.toString(pid))
                         : Commander.run(Duration.ofSeconds(5), "/bin/kill", force ? "-KILL" : "-TERM", Integer.toString(pid));
                 if (result.code() == 0) {
                     any = true;
@@ -60,5 +69,21 @@ final class Stopper {
             }
         }
         return any;
+    }
+
+    private static boolean happFamily(String name) {
+        String lower = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+        return lower.equals("happ") || lower.equals("xray") || lower.equals("sing-box");
+    }
+
+    private static boolean task(String... cmd) {
+        try {
+            Commander.Result result = Commander.run(Duration.ofSeconds(5), cmd);
+            Log.info("Команда " + cmd[cmd.length - 1] + ": код " + result.code());
+            return result.code() == 0;
+        } catch (Exception e) {
+            Log.warn("Не выполнил остановку: " + e.getMessage());
+            return false;
+        }
     }
 }

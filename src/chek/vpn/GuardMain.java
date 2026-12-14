@@ -246,7 +246,11 @@ public final class GuardMain {
         }
         for (Assessment assessment : assessments) {
             if (assessment.verdict() == Verdict.BLOCK) {
-                return "Отключаю " + label(assessment.vpn().name()) + ": сервер не в России.";
+                String name = label(assessment.vpn().name());
+                if (assessment.country() == null) {
+                    return "Выключаю " + name + ".";
+                }
+                return "Выключаю " + name + ": сервер не в России.";
             }
         }
         for (Assessment assessment : assessments) {

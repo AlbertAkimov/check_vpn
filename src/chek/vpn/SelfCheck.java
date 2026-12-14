@@ -124,7 +124,7 @@ final class SelfCheck {
         List<Assessment> ignored = Policy.assess(picture, ip -> "NL", Config.test(List.of(), "RU", "happ"));
         eq(verdict(ignored, "Happ"), Verdict.IGNORED, "ignore name");
         List<Assessment> unknown = Policy.assess(picture, ip -> null, Config.test(List.of(), "RU", ""));
-        eq(verdict(unknown, "Happ"), Verdict.WARN, "unknown country");
+        eq(verdict(unknown, "Happ"), Verdict.BLOCK, "unknown country still off");
     }
 
     private static void twoOpenVpn() {
@@ -252,7 +252,7 @@ final class SelfCheck {
                 ADAPTER\tEthernet\tIntel Ethernet\tup
                 """);
         List<Assessment> list = assessWindows(facts);
-        eq(verdict(list, "Happ"), Verdict.WARN, "xray without socket still visible");
+        eq(verdict(list, "Happ"), Verdict.BLOCK, "xray without socket still off");
         String merged = WinCollector.merge("\"openvpn-gui.exe\",\"9\",\"Console\",\"1\",\"1 K\"\n\"xray.exe\",\"200\",\"Console\",\"1\",\"1 K\"",
                 "  TCP    192.168.1.5:111    185.206.170.110:443    УСТАНОВЛЕНО    200\n", "");
         Facts fromNetstat = WinCollector.parse(merged);

@@ -16,7 +16,7 @@ java -version
 
 ## macOS
 
-1. Скачайте [ChekVPN-1.0.4-mac.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.4/ChekVPN-1.0.4-mac.zip).
+1. Скачайте [ChekVPN-1.0.5-mac.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.5/ChekVPN-1.0.5-mac.zip).
 2. Распакуйте архив и откройте **Chek VPN**. Окна программы не будет: иконка появится в строке меню сверху.
 3. Если macOS пишет, что приложение от неизвестного разработчика, щёлкните по нему правой кнопкой и выберите «Открыть».
 
@@ -35,7 +35,7 @@ java -jar "/путь/к/Chek VPN.app/Contents/Resources/chek-vpn.jar" --install
 
 ## Windows
 
-1. Скачайте [ChekVPN-1.0.4-windows.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.4/ChekVPN-1.0.4-windows.zip).
+1. Скачайте [ChekVPN-1.0.5-windows.zip](https://github.com/AlbertAkimov/chek_vpn/releases/download/v1.0.5/ChekVPN-1.0.5-windows.zip).
 2. Нажмите **Извлечь все** и распакуйте архив в папку. Не запускайте файлы двойным щелчком прямо в окне архива: Windows тогда копирует только `Chek VPN.vbs` и не видит соседний `chek-vpn.jar`.
 3. Java должна быть доступна как `javaw` (обычно так и есть, если при установке JDK была отмечена галочка добавления в PATH). Если программа не находит Java, задайте переменную `JAVA_HOME`.
 4. В распакованной папке запустите **Chek VPN.vbs** двойным щелчком. Чёрного окна не будет, иконка появится в трее у часов. Всплывёт короткое «Chek VPN включён».
@@ -48,7 +48,7 @@ java -jar "/путь/к/Chek VPN.app/Contents/Resources/chek-vpn.jar" --install
 
 - «Chek VPN включён.» — программа запущена.
 - «OpenVPN выключен.» — рабочий VPN не виден, личные не трогаются.
-- «Отключаю Xray: сервер не в России.» — личный VPN отключается.
+- «Выключаю Xray: сервер не в России.» — закрывается весь личный клиент, не один процесс.
 - «Xray в России, не отключаю.» — сервер разрешён.
 - «Xray есть, страну сервера не вижу.» — процесс есть, адрес сервера не нашёлся. Повторно это сообщение не всплывает, пока ситуация не изменится.
 

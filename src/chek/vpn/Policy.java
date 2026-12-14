@@ -43,9 +43,9 @@ final class Policy {
                 continue;
             }
             if (country == null) {
-                String text = "Рабочий OpenVPN включён. Вижу личный VPN «" + vpn.name()
-                        + "», но страна сервера не определена. Я его не трогаю.";
-                result.add(new Assessment(vpn, null, Verdict.WARN, text));
+                String text = "Рабочий OpenVPN включён. Личный VPN «" + vpn.name()
+                        + "» выключаю: страну сервера не вижу.";
+                result.add(new Assessment(vpn, null, Verdict.BLOCK, text));
                 continue;
             }
             if (config.allowCountries.contains(country)) {
