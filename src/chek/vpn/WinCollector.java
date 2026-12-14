@@ -24,10 +24,15 @@ final class WinCollector {
         String ras = runQuiet(root + "\\System32\\rasdial.exe");
         String route = runQuiet(root + "\\System32\\route.exe", "print", "-4");
         String tasks = runQuiet(root + "\\System32\\tasklist.exe", "/FO", "CSV", "/NH");
-        return fingerprint(ras, route, tasks);
+        String interfaces = runQuiet(root + "\\System32\\netsh.exe", "interface", "show", "interface");
+        return fingerprint(ras, route, tasks, interfaces);
     }
 
     static String fingerprint(String ras, String route, String tasks) {
+        return fingerprint(ras, route, tasks, "");
+    }
+
+    static String fingerprint(String ras, String route, String tasks, String interfaces) {
         StringBuilder key = new StringBuilder();
         if (ras != null) {
             key.append(ras.trim()).append('\n');
@@ -43,6 +48,15 @@ final class WinCollector {
         if (tasks != null) {
             for (String line : tasks.split("\\R")) {
                 if (interestingImage(line)) {
+                    key.append(line.trim()).append('\n');
+                }
+            }
+        }
+        if (interfaces != null) {
+            for (String line : interfaces.split("\\R")) {
+                String lower = line.toLowerCase(Locale.ROOT);
+                if (lower.contains("openvpn") || lower.contains("tap-") || lower.contains("wintun")
+                        || lower.contains("happ") || lower.contains("sing-box") || lower.contains("wireguard")) {
                     key.append(line.trim()).append('\n');
                 }
             }

@@ -23,6 +23,7 @@ final class SelfCheck {
         windowsHappWithoutTunnel();
         windowsOpenVpnByAdapter();
         windowsXrayWithoutSocket();
+        eitherOrder();
         if (passed < 20) {
             throw new IllegalStateException("Слишком мало проверок: " + passed);
         }
@@ -268,6 +269,20 @@ final class SelfCheck {
         eq(verdict(assessWindows(tunLocal), "Happ"), Verdict.BLOCK, "server ip from tun socket");
         String junk = WinCollector.merge("", "", "", "\uFFFD\uFFFD\u796D\n");
         eq(WinCollector.parse(junk).services.isEmpty(), true, "drop broken ras name");
+    }
+
+    private static void eitherOrder() {
+        String happ = """
+                PROC\t200\t1\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe\tC:\\Program Files\\FlyFrogLLC\\Happ\\core\\xray.exe
+                SOCK\t200\t192.168.1.5\t185.206.170.110\t443
+                ADDR\tEthernet\t192.168.1.5
+                ADAPTER\tEthernet\tIntel Ethernet\tup
+                """;
+        String both = """
+                PROC\t100\t1\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe
+                """ + happ;
+        eq(verdict(assessWindows(WinCollector.parse(happ)), "Happ"), Verdict.IDLE, "personal first waits");
+        eq(verdict(assessWindows(WinCollector.parse(both)), "Happ"), Verdict.BLOCK, "work second still blocks");
     }
 
     private static List<Assessment> assessWindows(Facts facts) {

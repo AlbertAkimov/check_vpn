@@ -130,6 +130,7 @@ public final class GuardMain {
         long lastError = 0;
         String watch = null;
         long lastFull = 0;
+        boolean pairWatch = false;
         List<Assessment> lastAssessments = List.of();
         while (!guardSwitch.quitRequested()) {
             long started = System.nanoTime();
@@ -152,7 +153,9 @@ public final class GuardMain {
                     countries = CountryDb.load(config.dir);
                     loaded = System.nanoTime();
                 }
-                long fullEvery = isWindows() ? Duration.ofSeconds(4).toNanos() : Duration.ofSeconds(15).toNanos();
+                long fullEvery = pairWatch
+                        ? Duration.ofSeconds(2).toNanos()
+                        : (isWindows() ? Duration.ofSeconds(4).toNanos() : Duration.ofSeconds(15).toNanos());
                 boolean full = once || watch == null || System.nanoTime() - lastFull >= fullEvery;
                 if (!full) {
                     String current = isWindows() ? new WinCollector().watchKey() : new MacCollector().watchKey();
@@ -172,6 +175,7 @@ public final class GuardMain {
                 Picture picture = SnapshotBuilder.build(facts, config, dns, files);
                 List<Assessment> assessments = Policy.assess(picture, countries, config);
                 lastAssessments = assessments;
+                pairWatch = !picture.work().isEmpty() || !picture.personal().isEmpty();
                 String status = status(picture, assessments);
                 if (!status.equals(previous)) {
                     previous = status;
@@ -238,7 +242,7 @@ public final class GuardMain {
             if (assessments.isEmpty()) {
                 return "OpenVPN выключен.";
             }
-            return label(assessments.get(0).vpn().name()) + " есть. OpenVPN выключен, не трогаю.";
+            return label(assessments.get(0).vpn().name()) + " есть. OpenVPN ещё нет.";
         }
         for (Assessment assessment : assessments) {
             if (assessment.verdict() == Verdict.BLOCK) {

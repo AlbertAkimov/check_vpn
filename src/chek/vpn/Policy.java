@@ -19,6 +19,7 @@ final class Policy {
     private Policy() {
     }
 
+    /** Кто включился раньше, не важно: смотрим только текущую пару. */
     static List<Assessment> assess(Picture picture, CountryLookup countries, Config config) {
         boolean workOn = !picture.work().isEmpty();
         Set<String> workIps = new LinkedHashSet<>();
