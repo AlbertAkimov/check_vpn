@@ -12,6 +12,8 @@ final class Facts {
     final List<Service> services = new ArrayList<>();
     final Set<String> physicalIps = new LinkedHashSet<>();
     final List<String> tunnelDefaultIfaces = new ArrayList<>();
+    /** Подключённый адаптер OpenVPN, через который уже есть маршрут по умолчанию. */
+    final List<String> workTunnelIfaces = new ArrayList<>();
 
     static final class Proc {
         final int pid;

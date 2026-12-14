@@ -19,6 +19,9 @@ final class SelfCheck {
         twoOpenVpn();
         openVpnServiceIsWork();
         windowsHapp();
+        windowsHappOneConnection();
+        windowsHappWithoutTunnel();
+        windowsOpenVpnByAdapter();
         if (passed < 20) {
             throw new IllegalStateException("Слишком мало проверок: " + passed);
         }
@@ -192,6 +195,58 @@ final class SelfCheck {
         eq(verdict(list, "Office"), null, "same server as work is hidden");
         eq(WinCollector.vpnAdapter("Ethernet", "WAN Miniport (PPTP)"), false, "miniport");
         eq(WinCollector.vpnAdapter("Happ", "Wintun Userspace Tunnel"), true, "wintun");
+        eq(WinCollector.workAdapter("OpenVPN Connect DCO", "OpenVPN Data Channel Offload"), true, "ovpn adapter");
+        eq(WinCollector.workAdapter("Ethernet", "WAN Miniport (PPTP)"), false, "wan is not work");
+    }
+
+    private static void windowsHappOneConnection() {
+        Facts facts = WinCollector.parse("""
+                PROC\t100\t1\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe\t"C:\\Program Files\\OpenVPN\\bin\\openvpn.exe"
+                PROC\t200\t1\tC:\\Program Files\\Happ\\Happ.exe\t"C:\\Program Files\\Happ\\Happ.exe"
+                SOCK\t200\t192.168.1.5\t185.206.170.110\t443
+                ADDR\tEthernet\t192.168.1.5
+                ADAPTER\tEthernet\tIntel Ethernet\tup
+                ADAPTER\tHapp\tWintun Userspace Tunnel\tup
+                ROUTE\tHapp
+                """);
+        List<Assessment> list = assessWindows(facts);
+        eq(verdict(list, "Happ"), Verdict.BLOCK, "one happ socket");
+    }
+
+    private static void windowsHappWithoutTunnel() {
+        Facts facts = WinCollector.parse("""
+                PROC\t100\t1\tC:\\Program Files\\OpenVPN\\bin\\openvpn.exe\t"C:\\Program Files\\OpenVPN\\bin\\openvpn.exe"
+                PROC\t200\t1\tC:\\Program Files\\Happ\\Happ.exe\t"C:\\Program Files\\Happ\\Happ.exe"
+                SOCK\t200\t192.168.1.5\t185.206.170.110\t443
+                ADDR\tEthernet\t192.168.1.5
+                ADAPTER\tEthernet\tIntel Ethernet\tup
+                """);
+        List<Assessment> list = assessWindows(facts);
+        eq(verdict(list, "Happ"), Verdict.BLOCK, "happ proxy mode");
+    }
+
+    private static void windowsOpenVpnByAdapter() {
+        Facts facts = WinCollector.parse("""
+                PROC\t200\t1\tC:\\Program Files\\Happ\\Happ.exe\t"C:\\Program Files\\Happ\\Happ.exe"
+                SOCK\t200\t192.168.1.5\t185.206.170.110\t443
+                ADDR\tEthernet\t192.168.1.5
+                ADAPTER\tEthernet\tIntel Ethernet\tup
+                ADAPTER\tOpenVPN\tOpenVPN Data Channel Offload\tup
+                ROUTE\tOpenVPN
+                """);
+        eq(facts.workTunnelIfaces, List.of("OpenVPN"), "work route");
+        Picture picture = SnapshotBuilder.build(facts, Config.test(List.of(), "RU", ""),
+                SnapshotBuilder.NO_DNS, SnapshotBuilder.NO_FILES);
+        eq(picture.work().isEmpty(), false, "adapter is work");
+        List<Assessment> list = Policy.assess(picture, ip -> "NL", Config.test(List.of(), "RU", ""));
+        eq(verdict(list, "Happ"), Verdict.BLOCK, "block when only adapter");
+    }
+
+    private static List<Assessment> assessWindows(Facts facts) {
+        Picture picture = SnapshotBuilder.build(facts, Config.test(List.of(), "RU", ""),
+                SnapshotBuilder.NO_DNS, SnapshotBuilder.NO_FILES);
+        return Policy.assess(picture, ip -> "185.206.170.110".equals(ip) ? "NL" : "RU",
+                Config.test(List.of(), "RU", ""));
     }
 
     private static Facts macFacts(boolean withOpenVpn) {

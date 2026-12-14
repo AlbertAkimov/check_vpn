@@ -18,6 +18,7 @@ final class TrayUi {
     private final GuardSwitch guard;
     private TrayIcon icon;
     private MenuItem statusItem;
+    private MenuItem situationItem;
     private MenuItem toggleItem;
 
     TrayUi(GuardSwitch guard) {
@@ -40,6 +41,8 @@ final class TrayUi {
         PopupMenu menu = new PopupMenu();
         statusItem = new MenuItem(stateText());
         statusItem.setEnabled(false);
+        situationItem = new MenuItem("Смотрю сеть…");
+        situationItem.setEnabled(false);
         toggleItem = new MenuItem(toggleText());
         toggleItem.addActionListener(event -> {
             guard.setEnabled(!guard.enabled());
@@ -52,6 +55,7 @@ final class TrayUi {
             guard.requestQuit();
         });
         menu.add(statusItem);
+        menu.add(situationItem);
         menu.addSeparator();
         menu.add(toggleItem);
         menu.addSeparator();
@@ -66,6 +70,18 @@ final class TrayUi {
             Log.warn("Не удалось добавить иконку в трей: " + e.getMessage());
             icon = null;
         }
+    }
+
+    void setSituation(String text) {
+        String line = text == null || text.isBlank() ? "Смотрю сеть…" : text;
+        EventQueue.invokeLater(() -> {
+            if (situationItem != null) {
+                situationItem.setLabel(line);
+            }
+            if (icon != null) {
+                icon.setToolTip("Chek VPN — " + line);
+            }
+        });
     }
 
     private void refresh() {

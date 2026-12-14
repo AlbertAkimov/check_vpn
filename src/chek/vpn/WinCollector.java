@@ -156,8 +156,11 @@ final class WinCollector {
             }
         }
         List<String> virtual = new ArrayList<>();
+        List<String> work = new ArrayList<>();
         for (Adapter adapter : adapters) {
-            if (vpnAdapter(adapter.name, adapter.description)) {
+            if (workAdapter(adapter.name, adapter.description)) {
+                work.add(adapter.name);
+            } else if (vpnAdapter(adapter.name, adapter.description)) {
                 virtual.add(adapter.name);
             }
         }
@@ -165,7 +168,7 @@ final class WinCollector {
             if (!Ip.isIpv4(addr.ip) || addr.ip.startsWith("127.") || addr.ip.startsWith("169.254.")) {
                 continue;
             }
-            if (!virtual.contains(addr.iface)) {
+            if (!virtual.contains(addr.iface) && !work.contains(addr.iface)) {
                 facts.physicalIps.add(addr.ip);
             }
         }
@@ -173,8 +176,20 @@ final class WinCollector {
             if (virtual.contains(route) && !facts.tunnelDefaultIfaces.contains(route)) {
                 facts.tunnelDefaultIfaces.add(route);
             }
+            if (work.contains(route) && !facts.workTunnelIfaces.contains(route)) {
+                facts.workTunnelIfaces.add(route);
+            }
         }
         return facts;
+    }
+
+    static boolean workAdapter(String name, String description) {
+        String text = ((name == null ? "" : name) + " " + (description == null ? "" : description))
+                .toLowerCase(Locale.ROOT);
+        if (text.contains("wan miniport")) {
+            return false;
+        }
+        return text.contains("openvpn") || text.contains("tap-windows");
     }
 
     static boolean vpnAdapter(String name, String description) {

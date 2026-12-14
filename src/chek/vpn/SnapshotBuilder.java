@@ -37,6 +37,10 @@ final class SnapshotBuilder {
             "chrome", "chromium", "firefox", "safari", "msedge", "edge", "arc", "brave", "opera",
             "yandex", "discord", "slack", "teams", "zoom", "spotify", "telegram", "cursor", "code",
             "electron", "powershell", "cmd", "bash", "zsh", "osascript", "scutil");
+    private static final Set<String> VPN_CLIENTS = Set.of(
+            "happ", "sing-box", "xray", "xray-core", "v2ray", "v2rayn", "hysteria",
+            "clash", "clash-meta", "nekoray", "nekobox", "hiddify", "wireguard",
+            "amneziawg", "outline", "tun2socks");
 
     private SnapshotBuilder() {
     }
@@ -57,6 +61,10 @@ final class SnapshotBuilder {
             } else {
                 personalOpenVpn.add(vpn);
             }
+        }
+        if (work.isEmpty() && !facts.workTunnelIfaces.isEmpty()
+                && matchWork(config, dns, List.of(), null) != Match.NO) {
+            work.add(new WorkVpn(0, "OpenVPN", null));
         }
 
         List<PersonalVpn> personal = new ArrayList<>();
@@ -104,20 +112,25 @@ final class SnapshotBuilder {
             covered.add(vpn.pid);
         }
 
-        if (!facts.tunnelDefaultIfaces.isEmpty()) {
-            for (Facts.Proc proc : facts.procs) {
-                if (covered.contains(proc.pid) || skipGeneric(proc)) {
-                    continue;
-                }
-                Dom dom = dominant(facts, Set.of(proc.pid));
-                if (dom.ip() == null || dom.count() < 6 || dom.concentration() < 0.8) {
-                    continue;
-                }
-                String name = prettyName(proc);
-                addPersonal(personal, new PersonalVpn(name, dom.ip(), "kill", Integer.toString(proc.pid), List.of(proc.pid)),
-                        Set.of(proc.pid));
-                covered.add(proc.pid);
+        boolean tunnelUp = !facts.tunnelDefaultIfaces.isEmpty();
+        for (Facts.Proc proc : facts.procs) {
+            if (covered.contains(proc.pid) || skipGeneric(proc)) {
+                continue;
             }
+            boolean named = VPN_CLIENTS.contains(baseName(proc));
+            if (!tunnelUp && !named) {
+                continue;
+            }
+            Dom dom = dominant(facts, Set.of(proc.pid));
+            int need = named ? 1 : 6;
+            double concentration = named ? 0.5 : 0.8;
+            if (dom.ip() == null || dom.count() < need || dom.concentration() < concentration) {
+                continue;
+            }
+            String name = prettyName(proc);
+            addPersonal(personal, new PersonalVpn(name, dom.ip(), "kill", Integer.toString(proc.pid), List.of(proc.pid)),
+                    Set.of(proc.pid));
+            covered.add(proc.pid);
         }
 
         return new Picture(List.copyOf(work), List.copyOf(personal));
