@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.io.IOException;
 import java.net.Inet4Address;
@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 public final class GuardMain {
     private static final String HELP = """
-            Chek VPN — фоновый сторож личного VPN.
+            Check VPN — фоновый сторож личного VPN.
 
             Пока рабочий OpenVPN не подключён, программа молчит и ничего не отключает.
             Если OpenVPN подключён и поднимается другой VPN, сервер которого не в России,
@@ -32,16 +32,16 @@ public final class GuardMain {
             встроенный VPN Windows или macOS и другие.
 
             Команды:
-              Откройте «Chek VPN» двойным щелчком — окно не остаётся, программа в трее.
+              Откройте «Check VPN» двойным щелчком — окно не остаётся, программа в трее.
               В меню трея статус «Включено» или «Выключено», там же защита включается и выключается.
 
-              java -jar dist/chek-vpn.jar              работать в фоне
-              java -jar dist/chek-vpn.jar --once       проверить один раз и ничего не отключать
-              java -jar dist/chek-vpn.jar --install    включить автозапуск при входе в систему
-              java -jar dist/chek-vpn.jar --uninstall  выключить автозапуск
-              java -jar dist/chek-vpn.jar --self-check прогнать встроенные проверки
+              java -jar dist/check-vpn.jar              работать в фоне
+              java -jar dist/check-vpn.jar --once       проверить один раз и ничего не отключать
+              java -jar dist/check-vpn.jar --install    включить автозапуск при входе в систему
+              java -jar dist/check-vpn.jar --uninstall  выключить автозапуск
+              java -jar dist/check-vpn.jar --self-check прогнать встроенные проверки
 
-            Настройка: ~/.chek-vpn/config.properties
+            Настройка: ~/.check-vpn/config.properties
               work.remotes=vpn.company.com
                   Если личный VPN тоже OpenVPN, укажите адрес только рабочего сервера.
                   Пока поле пустое, рабочим считается любой OpenVPN.
@@ -49,8 +49,8 @@ public final class GuardMain {
               ignore.names=Tailscale
                   Эти имена не трогать, даже если страна не Россия.
 
-            Журнал: ~/.chek-vpn/guard.log
-            Сейчас: ~/.chek-vpn/status.txt
+            Журнал: ~/.check-vpn/guard.log
+            Сейчас: ~/.check-vpn/status.txt
 
             Первый запуск скачивает базу стран DB-IP (https://db-ip.com), около 5 МБ.
             На macOS отключение идёт через системную службу VPN текущего пользователя.
@@ -108,7 +108,7 @@ public final class GuardMain {
         Log.init(config.dir);
         if (!once && !lock(config.dir)) {
             Log.info("Сторож уже запущен.");
-            Notifier.show("Chek VPN уже работает.");
+            Notifier.show("Check VPN уже работает.");
             return 0;
         }
         GuardSwitch guardSwitch = GuardSwitch.load(config.dir);
@@ -118,7 +118,7 @@ public final class GuardMain {
             tray = new TrayUi(guardSwitch);
             tray.install();
             Notifier.bind(tray);
-            Notifier.show("Chek VPN включён.");
+            Notifier.show("Check VPN включён.");
         }
         Log.info(once ? "Одна проверка, ничего не отключаю." : "Сторож запущен. Конфиг: " + config.dir.resolve("config.properties"));
         CountryDb countries = CountryDb.load(config.dir);
@@ -351,17 +351,17 @@ public final class GuardMain {
     private static int install() throws Exception {
         Config config = Config.load();
         if (isWindows()) {
-            Path startup = Path.of(System.getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "ChekVpn.vbs");
+            Path startup = Path.of(System.getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "CheckVpn.vbs");
             List<String> command = launchCommand(true, config.dir);
             String inner = String.join(" ", quoteWindows(command));
             String vbs = "Set sh = CreateObject(\"Wscript.Shell\")\r\n"
                     + "sh.Run \"" + inner.replace("\"", "\"\"") + "\", 0, False\r\n";
             Files.writeString(startup, vbs, StandardCharsets.UTF_8);
             System.out.println("Автозапуск включён: " + startup);
-            System.out.println("Сторож стартует при следующем входе в Windows. Сейчас: java -jar dist\\chek-vpn.jar");
+            System.out.println("Сторож стартует при следующем входе в Windows. Сейчас: java -jar dist\\check-vpn.jar");
             return 0;
         }
-        Path plist = Path.of(System.getProperty("user.home"), "Library", "LaunchAgents", "com.chek.vpn.plist");
+        Path plist = Path.of(System.getProperty("user.home"), "Library", "LaunchAgents", "com.check.vpn.plist");
         Files.createDirectories(plist.getParent());
         List<String> command = launchCommand(false, config.dir);
         StringBuilder args = new StringBuilder();
@@ -372,7 +372,7 @@ public final class GuardMain {
         String body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
                 + "<plist version=\"1.0\">\n<dict>\n"
-                + "  <key>Label</key>\n  <string>com.chek.vpn</string>\n"
+                + "  <key>Label</key>\n  <string>com.check.vpn</string>\n"
                 + "  <key>ProgramArguments</key>\n  <array>\n" + args
                 + "  </array>\n"
                 + "  <key>RunAtLoad</key>\n  <true/>\n"
@@ -405,16 +405,16 @@ public final class GuardMain {
 
     private static int uninstall() throws Exception {
         if (isWindows()) {
-            Path startup = Path.of(System.getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "ChekVpn.vbs");
+            Path startup = Path.of(System.getenv("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "CheckVpn.vbs");
             Files.deleteIfExists(startup);
             long self = ProcessHandle.current().pid();
-            String script = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*chek.vpn.GuardMain*' -or $_.CommandLine -like '*chek-vpn.jar*' } | Where-Object { $_.ProcessId -ne "
+            String script = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*check.vpn.GuardMain*' -or $_.CommandLine -like '*check-vpn.jar*' } | Where-Object { $_.ProcessId -ne "
                     + self + " } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }";
             Commander.run(Duration.ofSeconds(15), WinCollector.powershell(), "-NoProfile", "-Command", script);
             System.out.println("Автозапуск выключен.");
             return 0;
         }
-        Path plist = Path.of(System.getProperty("user.home"), "Library", "LaunchAgents", "com.chek.vpn.plist");
+        Path plist = Path.of(System.getProperty("user.home"), "Library", "LaunchAgents", "com.check.vpn.plist");
         String uid = Commander.run(Duration.ofSeconds(3), "/usr/bin/id", "-u").out().trim();
         try {
             Commander.run(Duration.ofSeconds(5), "/bin/launchctl", "bootout", "gui/" + uid, plist.toString());
@@ -452,14 +452,14 @@ public final class GuardMain {
         command.add("-XX:TieredStopAtLevel=1");
         Path location = codeLocation();
         if (location != null && location.getFileName().toString().endsWith(".jar")) {
-            Path stable = installDir.resolve("chek-vpn.jar");
+            Path stable = installDir.resolve("check-vpn.jar");
             Files.copy(location, stable, StandardCopyOption.REPLACE_EXISTING);
             command.add("-jar");
             command.add(stable.toAbsolutePath().toString());
         } else if (location != null && Files.isDirectory(location)) {
             command.add("-cp");
             command.add(location.toAbsolutePath().toString());
-            command.add("chek.vpn.GuardMain");
+            command.add("check.vpn.GuardMain");
         } else {
             throw new IOException("Не вижу, откуда запущена программа. Сначала соберите её скриптом scripts/build.sh");
         }
@@ -510,7 +510,7 @@ public final class GuardMain {
 
     private static final class CachingDns implements SnapshotBuilder.Resolver {
         private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
-            Thread thread = new Thread(r, "chek-dns");
+            Thread thread = new Thread(r, "check-dns");
             thread.setDaemon(true);
             return thread;
         });

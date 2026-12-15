@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.awt.AWTException;
 import java.awt.BasicStroke;
@@ -61,7 +61,7 @@ final class TrayUi {
         menu.addSeparator();
         menu.add(quit);
 
-        icon = new TrayIcon(draw(guard.enabled()), "Chek VPN — " + stateText(), menu);
+        icon = new TrayIcon(draw(guard.enabled()), "Check VPN — " + stateText(), menu);
         icon.setImageAutoSize(true);
         try {
             SystemTray.getSystemTray().add(icon);
@@ -77,7 +77,7 @@ final class TrayUi {
         if (current == null || text == null || text.isBlank()) {
             return false;
         }
-        EventQueue.invokeLater(() -> current.displayMessage("Chek VPN", text, TrayIcon.MessageType.INFO));
+        EventQueue.invokeLater(() -> current.displayMessage("Check VPN", text, TrayIcon.MessageType.INFO));
         return true;
     }
 
@@ -88,7 +88,7 @@ final class TrayUi {
                 situationItem.setLabel(line);
             }
             if (icon != null) {
-                icon.setToolTip("Chek VPN — " + line);
+                icon.setToolTip("Check VPN — " + line);
             }
         });
     }
@@ -103,7 +103,7 @@ final class TrayUi {
             }
             if (icon != null) {
                 icon.setImage(draw(guard.enabled()));
-                icon.setToolTip("Chek VPN — " + stateText());
+                icon.setToolTip("Check VPN — " + stateText());
             }
         };
         if (EventQueue.isDispatchThread()) {

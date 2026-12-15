@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -32,7 +32,11 @@ final class Config {
     }
 
     static Config load() throws IOException {
-        Path dir = Path.of(System.getProperty("user.home"), ".chek-vpn");
+        Path dir = Path.of(System.getProperty("user.home"), ".check-vpn");
+        Path legacy = Path.of(System.getProperty("user.home"), ".chek-vpn");
+        if (!Files.isDirectory(dir) && Files.isDirectory(legacy)) {
+            dir = legacy;
+        }
         Files.createDirectories(dir);
         Path file = dir.resolve("config.properties");
         if (!Files.exists(file)) {

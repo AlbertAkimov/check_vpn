@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.util.HashMap;
 import java.util.Map;

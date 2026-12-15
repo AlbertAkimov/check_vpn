@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -17,7 +17,7 @@ final class Commander {
     }
 
     private static final ExecutorService IO = Executors.newCachedThreadPool(r -> {
-        Thread thread = new Thread(r, "chek-cmd");
+        Thread thread = new Thread(r, "check-cmd");
         thread.setDaemon(true);
         return thread;
     });

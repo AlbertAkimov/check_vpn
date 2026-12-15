@@ -6,6 +6,6 @@ rm -rf build
 mkdir -p build/classes dist
 find src -name '*.java' > build/sources.txt
 "$JAVA/bin/javac" --release 17 -encoding UTF-8 -d build/classes @build/sources.txt
-"$JAVA/bin/jar" cfe dist/chek-vpn.jar chek.vpn.GuardMain -C build/classes .
-"$JAVA/bin/java" -jar dist/chek-vpn.jar --self-check
-echo "Собрано: dist/chek-vpn.jar"
+"$JAVA/bin/jar" cfe dist/check-vpn.jar check.vpn.GuardMain -C build/classes .
+"$JAVA/bin/java" -jar dist/check-vpn.jar --self-check
+echo "Собрано: dist/check-vpn.jar"

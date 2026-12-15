@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -146,7 +146,7 @@ final class WinCollector {
         }
         String system = root + "\\System32\\";
         ExecutorService pool = Executors.newFixedThreadPool(4, runnable -> {
-            Thread thread = new Thread(runnable, "chek-win");
+            Thread thread = new Thread(runnable, "check-win");
             thread.setDaemon(true);
             return thread;
         });

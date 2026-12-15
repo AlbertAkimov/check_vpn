@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key>
-  <string>Chek VPN</string>
+  <string>Check VPN</string>
   <key>CFBundleDisplayName</key>
-  <string>Chek VPN</string>
+  <string>Check VPN</string>
   <key>CFBundleIdentifier</key>
-  <string>com.chek.vpn.launcher</string>
+  <string>com.check.vpn.launcher</string>
   <key>CFBundleExecutable</key>
-  <string>ChekVPN</string>
+  <string>CheckVPN</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleVersion</key>

@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -115,7 +115,7 @@ final class CountryDb implements CountryLookup {
             try {
                 HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                         .timeout(Duration.ofSeconds(60))
-                        .header("User-Agent", "ChekVpn/1.0")
+                        .header("User-Agent", "CheckVpn/1.0")
                         .GET()
                         .build();
                 HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());

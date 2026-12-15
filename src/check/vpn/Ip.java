@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 final class Ip {
     private Ip() {

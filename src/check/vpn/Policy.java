@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;

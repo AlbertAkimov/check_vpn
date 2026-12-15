@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.util.Locale;
 
@@ -27,7 +27,7 @@ final class Notifier {
             }
             String safe = flat.replace("\\", "\\\\").replace("\"", "\\\"");
             Commander.start("/usr/bin/osascript", "-e",
-                    "display notification \"" + safe + "\" with title \"Chek VPN\"");
+                    "display notification \"" + safe + "\" with title \"Check VPN\"");
         } catch (Exception e) {
             Log.warn("Не удалось показать уведомление: " + e.getMessage());
         }

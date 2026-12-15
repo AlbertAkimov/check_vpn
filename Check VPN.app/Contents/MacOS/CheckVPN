@@ -7,9 +7,9 @@ if [ -x /usr/libexec/java_home ]; then
 else
   JAVA="$(command -v java || true)"
 fi
-BUNDLED="$RESOURCES/chek-vpn.jar"
-DIST="$ROOT/dist/chek-vpn.jar"
-STABLE="$HOME/.chek-vpn/chek-vpn.jar"
+BUNDLED="$RESOURCES/check-vpn.jar"
+DIST="$ROOT/dist/check-vpn.jar"
+STABLE="$HOME/.check-vpn/check-vpn.jar"
 if [ -f "$BUNDLED" ]; then
   JAR="$BUNDLED"
 elif [ -f "$DIST" ] && [ -f "$STABLE" ]; then
@@ -24,11 +24,11 @@ else
   JAR="$DIST"
 fi
 if [ -z "$JAVA" ] || [ ! -x "$JAVA" ]; then
-  osascript -e 'display alert "Chek VPN" message "Не найден Java. Установите JDK 17 или новее."'
+  osascript -e 'display alert "Check VPN" message "Не найден Java. Установите JDK 17 или новее."'
   exit 1
 fi
 if [ ! -f "$JAR" ]; then
-  osascript -e 'display alert "Chek VPN" message "Не найден chek-vpn.jar. Сначала выполните scripts/build.sh"'
+  osascript -e 'display alert "Check VPN" message "Не найден check-vpn.jar. Сначала выполните scripts/build.sh"'
   exit 1
 fi
 exec "$JAVA" -Dapple.awt.UIElement=true -Djava.awt.headless=false -Xms32m -Xmx128m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -jar "$JAR"

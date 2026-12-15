@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.time.Duration;
 import java.util.HashSet;

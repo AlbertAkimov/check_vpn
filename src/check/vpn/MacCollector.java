@@ -1,4 +1,4 @@
-package chek.vpn;
+package check.vpn;
 
 import java.io.IOException;
 import java.time.Duration;
